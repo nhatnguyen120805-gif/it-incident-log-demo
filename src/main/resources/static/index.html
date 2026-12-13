@@ -341,17 +341,18 @@
           SỔ NHẬT KÝ SỰ CỐ CNTT (19 CỘT)
           <span class="demo-pill">PROTOTYPE • DỮ LIỆU GIẢ LẬP 100%</span>
         </h1>
-        <p>Hệ thống mô phỏng nghiệp vụ 19 cột • Phân quyền RBAC • Kiểm tra 4 điều kiện đóng sự cố • Xuất Excel 3 sheet</p>
+        <p>Hệ thống mô phỏng nghiệp vụ 19 cột • JWT + RBAC • Flyway + PostgreSQL/H2 • Kiểm soát @Version &amp; Xuất Excel 3 sheet</p>
       </div>
       <div class="header-actions">
-        <div class="role-box" title="Chuyển tài khoản để kiểm chứng phân quyền RBAC">
-          <span>Tài khoản RBAC:</span>
+        <div class="role-box" title="Chuyển tài khoản để đăng nhập cấp JWT Token (app_users)">
+          <span>Tài khoản JWT:</span>
           <select id="roleSelect" onchange="onRoleChange()">
             <option value="manager:manager123">manager (ROLE_MANAGER)</option>
             <option value="engineer:engineer123">engineer (ROLE_ENGINEER)</option>
             <option value="staff:staff123">staff (ROLE_STAFF)</option>
           </select>
         </div>
+        <a class="btn btn-light" href="/swagger-ui.html" target="_blank" style="text-decoration:none;display:inline-flex;align-items:center;">Swagger API</a>
         <button class="btn btn-light" onclick="openCreateModal()">+ Ghi nhận sự cố</button>
         <button class="btn btn-excel" onclick="exportExcel()">Xuất Excel (.xlsx)</button>
       </div>
@@ -613,13 +614,30 @@
     let currentPage = 0;
     let totalPages = 1;
     let selectedIncidentId = null;
+    let selectedIncidentVersion = null;
+    const jwtCache = {};
 
-    function authHeader() {
-      return "Basic " + btoa(document.getElementById("roleSelect").value);
+    async function ensureJwtToken() {
+      const [username, password] = document.getElementById("roleSelect").value.split(":");
+      if (jwtCache[username]) {
+        return jwtCache[username];
+      }
+      const res = await fetch("/api/v1/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password })
+      });
+      if (!res.ok) {
+        throw new Error("Không đăng nhập được JWT cho " + username);
+      }
+      const data = await res.json();
+      jwtCache[username] = data.accessToken;
+      return data.accessToken;
     }
 
     async function apiFetch(url, opts = {}) {
-      const headers = Object.assign({ "Authorization": authHeader() }, opts.headers || {});
+      const token = await ensureJwtToken();
+      const headers = Object.assign({ "Authorization": "Bearer " + token }, opts.headers || {});
       return fetch(url, Object.assign({}, opts, { headers }));
     }
 
@@ -802,7 +820,8 @@
       const res = await apiFetch("/api/v1/incidents/" + id);
       if (!res.ok) return;
       const inc = await res.json();
-      document.getElementById("detailTitle").textContent = `${inc.ticketCode} — ${inc.statusLabel}`;
+      selectedIncidentVersion = inc.version;
+      document.getElementById("detailTitle").textContent = `${inc.ticketCode} — ${inc.statusLabel} (v${inc.version ?? 0})`;
       const downtimeStr = (inc.impactLevel !== "LEVEL_4_WARNING" && !inc.recoveredAt)
         ? "Đang xử lý (chưa chốt)"
         : `${inc.downtimeMinutes ?? 0} phút (KCB: ${inc.clinicalDowntimeMinutes} phút)`;
@@ -853,7 +872,8 @@
         reporterConfirmed: document.getElementById("uConfirmed").value === "true",
         rootCause: document.getElementById("uRootCause").value,
         preventiveAction: document.getElementById("uPreventive").value,
-        note: document.getElementById("uNote").value || null
+        note: document.getElementById("uNote").value || null,
+        expectedVersion: selectedIncidentVersion
       };
       const res = await apiFetch(`/api/v1/incidents/${selectedIncidentId}/status`, {
         method: "PATCH",

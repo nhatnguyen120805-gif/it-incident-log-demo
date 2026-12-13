@@ -153,4 +153,55 @@ class IncidentApiIntegrationTest {
             assertThat(inProgressRow.getCell(9).getStringCellValue()).isEmpty();
         }
     }
+
+    @Test
+    void authLogin_returnsJwtTokenAndRejectsBadPassword() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"manager\",\"password\":\"manager123\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.tokenType").value("Bearer"))
+            .andExpect(jsonPath("$.accessToken").isNotEmpty())
+            .andExpect(jsonPath("$.username").value("manager"));
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"manager\",\"password\":\"wrongpass\"}"))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void jwtBearerAuth_accessesProtectedSummaryEndpoint() throws Exception {
+        MvcResult loginRes = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"engineer\",\"password\":\"engineer123\"}"))
+            .andExpect(status().isOk())
+            .andReturn();
+
+        String jwt = objectMapper.readTree(loginRes.getResponse().getContentAsString())
+            .get("accessToken").asText();
+
+        mockMvc.perform(get("/api/v1/reports/summary")
+                .header("Authorization", "Bearer " + jwt))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalIncidents").value(org.hamcrest.Matchers.greaterThanOrEqualTo(10)));
+    }
+
+    @Test
+    void optimisticLocking_returns409ConflictWhenExpectedVersionStale() throws Exception {
+        mockMvc.perform(patch("/api/v1/incidents/9/status")
+                .with(httpBasic("manager", "manager123"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nextStatus\":\"CLOSED\",\"expectedVersion\":999,\"reporterConfirmed\":true}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.status").value(409))
+            .andExpect(jsonPath("$.title").value(org.hamcrest.Matchers.containsString("Optimistic Locking")));
+    }
+
+    @Test
+    void openApiDocs_isAccessibleWithoutAuth() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.info.title").value("IT Incident Log Demo API"));
+    }
 }

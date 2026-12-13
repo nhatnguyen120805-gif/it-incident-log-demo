@@ -3,7 +3,9 @@ package vn.hutech.intern.incident.config;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import vn.hutech.intern.incident.domain.AppUser;
 import vn.hutech.intern.incident.domain.DetectionSource;
 import vn.hutech.intern.incident.domain.ImpactLevel;
 import vn.hutech.intern.incident.domain.IncidentCategory;
@@ -12,6 +14,7 @@ import vn.hutech.intern.incident.domain.ResponsibleUnit;
 import vn.hutech.intern.incident.dto.CreateIncidentRequest;
 import vn.hutech.intern.incident.dto.IncidentResponse;
 import vn.hutech.intern.incident.dto.UpdateIncidentStatusRequest;
+import vn.hutech.intern.incident.repository.AppUserRepository;
 import vn.hutech.intern.incident.repository.IncidentRepository;
 import vn.hutech.intern.incident.service.IncidentService;
 
@@ -27,16 +30,30 @@ public class DemoDataSeeder implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);
 
+    private final AppUserRepository appUserRepository;
     private final IncidentRepository incidentRepository;
     private final IncidentService incidentService;
+    private final PasswordEncoder passwordEncoder;
 
-    public DemoDataSeeder(IncidentRepository incidentRepository, IncidentService incidentService) {
+    public DemoDataSeeder(
+        AppUserRepository appUserRepository,
+        IncidentRepository incidentRepository,
+        IncidentService incidentService,
+        PasswordEncoder passwordEncoder
+    ) {
+        this.appUserRepository = appUserRepository;
         this.incidentRepository = incidentRepository;
         this.incidentService = incidentService;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
     public void run(String... args) {
+        if (appUserRepository.count() == 0) {
+            appUserRepository.save(new AppUser("staff", passwordEncoder.encode("staff123"), "ROLE_STAFF", "Nhân viên Tiếp nhận (Demo)"));
+            appUserRepository.save(new AppUser("engineer", passwordEncoder.encode("engineer123"), "ROLE_ENGINEER", "Kỹ sư Trực vận hành (Demo)"));
+            appUserRepository.save(new AppUser("manager", passwordEncoder.encode("manager123"), "ROLE_MANAGER,ROLE_ENGINEER", "Quản lý Phê duyệt (Demo)"));
+        }
         if (incidentRepository.count() > 0) {
             return;
         }
@@ -252,7 +269,8 @@ public class DemoDataSeeder implements CommandLineRunner {
             null,
             null,
             true,
-            note
+            note,
+            null
         ), "manager");
     }
 }

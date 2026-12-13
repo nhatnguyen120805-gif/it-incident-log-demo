@@ -5,18 +5,23 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import vn.hutech.intern.incident.domain.ImpactLevel;
 import vn.hutech.intern.incident.domain.Incident;
 import vn.hutech.intern.incident.domain.IncidentCategory;
+import vn.hutech.intern.incident.domain.IncidentStatus;
+import vn.hutech.intern.incident.dto.UpdateIncidentStatusRequest;
 import vn.hutech.intern.incident.exception.BusinessRuleException;
 import vn.hutech.intern.incident.repository.IncidentAuditLogRepository;
 import vn.hutech.intern.incident.repository.IncidentRepository;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class IncidentServiceTest {
@@ -110,6 +115,21 @@ class IncidentServiceTest {
         Incident inc = validClosableIncident(ImpactLevel.LEVEL_1_CRITICAL, IncidentCategory.INFO_SECURITY);
 
         assertThatNoException().isThrownBy(() -> incidentService.validateClosureInvariant(inc));
+    }
+
+    @Test
+    void updateStatus_rejectsStaleVersionWithOptimisticLockingException() {
+        Incident existing = validClosableIncident(ImpactLevel.LEVEL_3_MEDIUM, IncidentCategory.SOFTWARE);
+        existing.setStatus(IncidentStatus.RECOVERED);
+        existing.setVersion(2L);
+        when(incidentRepository.findById(99L)).thenReturn(Optional.of(existing));
+
+        UpdateIncidentStatusRequest staleReq = new UpdateIncidentStatusRequest(
+            IncidentStatus.CLOSED, null, null, null, null, null, null, null, true, "note", 1L
+        );
+
+        assertThatThrownBy(() -> incidentService.updateStatus(99L, staleReq, "manager"))
+            .isInstanceOf(ObjectOptimisticLockingFailureException.class);
     }
 
     private static Incident validClosableIncident(ImpactLevel impactLevel, IncidentCategory category) {

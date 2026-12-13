@@ -30,6 +30,8 @@ public record UpdateIncidentStatusRequest(
     Boolean reporterConfirmed,
 
     @Size(max = 500)
-    String note
+    String note,
+
+    Long expectedVersion
 ) {
 }

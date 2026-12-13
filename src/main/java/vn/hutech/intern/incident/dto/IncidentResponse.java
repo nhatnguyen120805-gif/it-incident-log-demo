@@ -37,6 +37,7 @@ public record IncidentResponse(
     String preventiveAction,
     boolean backupActivated,
     boolean reporterConfirmed,
+    Long version,
     LocalDateTime createdAt,
     LocalDateTime updatedAt,
     List<IncidentAuditLogResponse> auditLogs

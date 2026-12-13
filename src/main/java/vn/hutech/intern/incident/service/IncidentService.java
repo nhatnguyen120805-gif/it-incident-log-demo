@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.hutech.intern.incident.domain.ImpactLevel;
@@ -29,7 +30,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
 
 @Service
 @Transactional(readOnly = true)
@@ -40,7 +40,6 @@ public class IncidentService {
 
     private final IncidentRepository incidentRepository;
     private final IncidentAuditLogRepository auditLogRepository;
-    private final AtomicInteger ticketSequence = new AtomicInteger(1000);
 
     public IncidentService(
         IncidentRepository incidentRepository,
@@ -157,6 +156,10 @@ public class IncidentService {
     public IncidentResponse updateStatus(Long id, UpdateIncidentStatusRequest req, String actorUsername) {
         Incident incident = incidentRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sự cố có ID = " + id));
+
+        if (req.expectedVersion() != null && !req.expectedVersion().equals(incident.getVersion())) {
+            throw new ObjectOptimisticLockingFailureException(Incident.class, incident.getId());
+        }
 
         IncidentStatus previousStatus = incident.getStatus();
         if (previousStatus == IncidentStatus.CLOSED && req.nextStatus() != IncidentStatus.CLOSED) {
@@ -289,7 +292,7 @@ public class IncidentService {
     }
 
     private String nextTicketCode(LocalDate date) {
-        int seq = ticketSequence.incrementAndGet();
+        long seq = incidentRepository.nextTicketSequence();
         return "INC-" + date.format(YM_FMT) + "-" + String.format("%04d", seq);
     }
 
@@ -329,6 +332,7 @@ public class IncidentService {
             inc.getPreventiveAction(),
             inc.isBackupActivated(),
             inc.isReporterConfirmed(),
+            inc.getVersion(),
             inc.getCreatedAt(),
             inc.getUpdatedAt(),
             auditLogs

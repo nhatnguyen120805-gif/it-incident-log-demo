@@ -1,32 +1,40 @@
-# IT Incident Log Demo (Spring Boot 3.5 + Apache POI + Web Dashboard)
+# IT Incident Log Demo (Java 21 + Spring Boot 3.5)
 
-Prototype Backend Java Spring Boot kết hợp giao diện Web Dashboard mô phỏng số hóa quy trình **Sổ Nhật ký Sự cố CNTT (19 cột)** và xuất báo cáo Excel 3 sheet (`NHAT KY SU CO`, `TONG HOP`, `DANH MUC`).
+> **Lưu ý:** Toàn bộ dữ liệu khởi tạo (`DemoDataSeeder`), tài khoản mẫu và sự cố trong dự án này là **100% dữ liệu giả lập** nhằm minh họa quy trình chuẩn hóa Sổ Nhật ký Sự cố CNTT (19 cột). Tuyệt đối không chứa dữ liệu bệnh nhân hay thông tin hạ tầng thật.
 
-> **Lưu ý bảo mật:** Dự án sử dụng **100% dữ liệu mẫu giả lập (synthetic mock data)** và cơ sở dữ liệu H2 (chế độ tương thích Oracle `MODE=Oracle`) chạy cục bộ, hoàn toàn không kết nối hệ thống nội bộ hay dữ liệu người bệnh thật.
+## Tính năng chính (v2)
+- **PostgreSQL 16 + Flyway Migration (`V1__init_schema.sql`)**: Quản lý schema `app_users`, `incidents`, `incident_audit_logs` và sequence `incident_ticket_seq` (giữ chế độ H2 PostgreSQL-mode cho kiểm thử cục bộ).
+- **Docker Compose**: Đóng gói 2 service (`postgres:16-alpine` + `app` Java 21) chạy một lệnh `docker compose up --build`.
+- **Spring Security + JWT (`POST /api/v1/auth/login`)**: Xác thực người dùng trong bảng `app_users` (mã hóa BCrypt), cấp JWT Bearer token theo 3 vai trò `ROLE_STAFF`, `ROLE_ENGINEER`, `ROLE_MANAGER` (vẫn hỗ trợ HTTP Basic để tương thích).
+- **Optimistic Locking (`@Version` -> HTTP 409 Conflict)**: Chặn ghi đè dữ liệu khi hai người dùng cập nhật đồng thời cùng một sự cố, trả lỗi RFC 7807 `ProblemDetail`.
+- **Swagger / OpenAPI 3 (`/swagger-ui.html`)**: Tài liệu tương tác API có tích hợp nút Authorize `BearerAuth` JWT.
+- **Chuẩn hóa 19 cột & Xuất Excel 3 sheet Apache POI**: `NHAT KY SU CO`, `TONG HOP`, `DANH MUC`, hỗ trợ ca sự cố vắt qua nửa đêm và loại trừ Mức 4 khỏi gián đoạn KCB.
+- **GitHub Actions CI (`.github/workflows/ci.yml`)**: Tự động chạy bộ kiểm thử Maven và build JAR khi push lên nhánh `main`.
 
-## Yêu cầu môi trường
-- Java 21+ (đã kiểm chứng trên JDK 22)
-- Maven 3.9+ (hoặc mở trực tiếp trong IntelliJ IDEA)
+## Cách chạy nhanh
 
-## Tài khoản demo (RBAC - HTTP Basic)
-- `staff` / `staff123` (`ROLE_STAFF`): tạo phiếu sự cố, tra cứu danh sách
-- `engineer` / `engineer123` (`ROLE_ENGINEER`): cập nhật xử lý/khôi phục sự cố, xem thống kê KPI
-- `manager` / `manager123` (`ROLE_MANAGER`): phê duyệt đóng sự cố (kiểm tra đủ 4 điều kiện), xuất file Excel `.xlsx`
+### Cách 1: Chạy cục bộ (H2 in-memory + Flyway)
+```bash
+mvn clean package
+java -jar target/it-incident-log-demo-1.0.0.jar
+```
+Mở trình duyệt:
+- **Web Dashboard**: `http://localhost:8080/`
+- **Swagger UI**: `http://localhost:8080/swagger-ui.html`
+- **H2 Console**: `http://localhost:8080/h2-console` (`jdbc:h2:mem:incident_demo_db`)
 
-## Chạy kiểm thử & khởi động
-1. Chạy toàn bộ 12 Unit Test & Integration Test (JUnit 5 + Mockito + MockMvc):
-   ```powershell
-   mvn test
-   ```
-2. Khởi chạy ứng dụng tại `http://localhost:8080/`:
-   ```powershell
-   mvn spring-boot:run
-   ```
-   Hoặc mở file `IncidentLogApplication.java` trong IntelliJ IDEA và bấm **Run** (hoặc chạy tệp `run-demo.bat`).
-3. Mở trình duyệt tại **`http://localhost:8080/`** để thao tác trực tiếp trên **Web Dashboard**:
-   - Đổi vai trò RBAC (`manager` / `engineer` / `staff`) ngay trên thanh tiêu đề.
-   - Lọc sự cố, tạo phiếu mới, kiểm tra quy tắc chặn đóng sự cố (HTTP 400 ProblemDetail) và xuất tệp `SoNhatKySuCo_Demo.xlsx` bằng 1 cú nhấp chuột.
-4. Kiểm thử API bằng Postman: Import tệp `postman/IT-Incident-Log-Demo.postman_collection.json` (đã tích hợp sẵn biến `{{baseUrl}}` và các `pm.test(...)`) vào Postman Desktop hoặc chạy bằng Postman CLI:
-   ```powershell
-   postman collection run postman/IT-Incident-Log-Demo.postman_collection.json
-   ```
+### Cách 2: Chạy với PostgreSQL qua Docker Compose
+```bash
+docker compose up --build
+```
+
+## Tài khoản demo (seed vào `app_users` bằng BCrypt)
+- `staff / staff123` (`ROLE_STAFF`)
+- `engineer / engineer123` (`ROLE_ENGINEER`)
+- `manager / manager123` (`ROLE_MANAGER, ROLE_ENGINEER`)
+
+## Kiểm thử
+```bash
+mvn test
+postman collection run postman/IT-Incident-Log-Demo.postman_collection.json
+```
