@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sổ Nhật ký Sự cố CNTT — Prototype Quản lý &amp; Thống kê</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #1d4ed8;
+      --primary-dark: #1e3a8a;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
+    }
+    header {
+      background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%);
+      color: #fff;
+      padding: 15px 24px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+    }
+    .header-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .demo-pill {
+      font-size: 11px;
+      font-weight: 700;
+      background: #fef3c7;
+      color: #92400e;
+      padding: 3px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.2px;
+    }
+    .brand p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: #dbeafe;
+    }
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .role-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .role-box select {
+      background: #fff;
+      color: var(--text);
+      border: none;
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: opacity 0.15s ease;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-light { background: #fff; color: var(--primary-dark); }
+    .btn-excel { background: #15803d; color: #fff; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    main {
+      max-width: 1380px;
+      margin: 18px auto 36px;
+      padding: 0 20px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid #e2e8f0;
+      border-radius: var(--radius);
+      padding: 15px 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .kpi-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; }
+    .kpi-val { font-size: 28px; font-weight: 700; margin: 5px 0 3px; color: var(--primary-dark); }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+
+    .breakdown-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid #e2e8f0;
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .card-title {
+      margin: 0 0 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--primary-dark);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .chip strong { color: var(--primary-dark); font-size: 14px; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .toolbar select, .toolbar input {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 13px;
+      background: #fff;
+    }
+    .toolbar input { flex: 1; min-width: 220px; }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 700;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    tr:hover td { background: #f8fafc; }
+    .col-ticket, .col-date, .col-action { white-space: nowrap; }
+    .col-cat, .col-unit { white-space: nowrap; }
+
+    /* Distinct semantic color palettes for Impact vs Status */
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .b-m1 { background: #fee2e2; color: #b91c1c; }
+    .b-m2 { background: #ffedd5; color: #c2410c; }
+    .b-m3 { background: #fef3c7; color: #92400e; }
+    .b-m4 { background: #e2e8f0; color: #334155; }
+
+    .b-closed { background: #dcfce7; color: #15803d; }
+    .b-rec { background: #e0f2fe; color: #0369a1; }
+    .b-prog { background: #ede9fe; color: #6d28d9; }
+
+    .pagination {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .alert {
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      font-weight: 500;
+      display: none;
+    }
+    .alert.show { display: block; }
+    .alert-error { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+    .alert-ok { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 920px;
+      max-height: 94vh;
+      overflow-y: auto;
+      padding: 18px 22px;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .modal-header h2 { margin: 0; font-size: 17px; color: var(--primary-dark); }
+    .close-x {
+      background: none;
+      border: none;
+      font-size: 22px;
+      cursor: pointer;
+      color: var(--muted);
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 14px;
+    }
+    .field { display: flex; flex-direction: column; gap: 3px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 12px; font-weight: 600; color: #334155; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #fff;
+    }
+    .field textarea { min-height: 52px; resize: vertical; }
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid #e2e8f0;
+    }
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+    }
+    .detail-item span { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
+    .audit-list {
+      list-style: none;
+      padding: 0;
+      margin: 4px 0 10px;
+      border-left: 2px solid #bfdbfe;
+      padding-left: 12px;
+      font-size: 12px;
+    }
+    .audit-list li { margin-bottom: 4px; }
+    @media (max-width: 720px) {
+      .detail-grid, .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <h1>
+          SỔ NHẬT KÝ SỰ CỐ CNTT (19 CỘT)
+          <span class="demo-pill">PROTOTYPE • DỮ LIỆU GIẢ LẬP 100%</span>
+        </h1>
+        <p>Hệ thống mô phỏng nghiệp vụ 19 cột • Phân quyền RBAC • Kiểm tra 4 điều kiện đóng sự cố • Xuất Excel 3 sheet</p>
+      </div>
+      <div class="header-actions">
+        <div class="role-box" title="Chuyển tài khoản để kiểm chứng phân quyền RBAC">
+          <span>Tài khoản RBAC:</span>
+          <select id="roleSelect" onchange="onRoleChange()">
+            <option value="manager:manager123">manager (ROLE_MANAGER)</option>
+            <option value="engineer:engineer123">engineer (ROLE_ENGINEER)</option>
+            <option value="staff:staff123">staff (ROLE_STAFF)</option>
+          </select>
+        </div>
+        <button class="btn btn-light" onclick="openCreateModal()">+ Ghi nhận sự cố</button>
+        <button class="btn btn-excel" onclick="exportExcel()">Xuất Excel (.xlsx)</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div id="globalAlert" class="alert"></div>
+
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Tổng số sự cố</div>
+        <div class="kpi-val" id="kpiTotal">-</div>
+        <div class="kpi-sub" id="kpiStatusSub">Đang tải...</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Gián đoạn KCB (phút)</div>
+        <div class="kpi-val" id="kpiDowntime">-</div>
+        <div class="kpi-sub">Đã loại trừ Mức 4 - Cảnh báo (Quy ước 06)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Gián đoạn trung bình</div>
+        <div class="kpi-val" id="kpiAvg">-</div>
+        <div class="kpi-sub">Phút / sự cố Mức 1–3 có mốc thời gian</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Kích hoạt dự phòng DR/BCP</div>
+        <div class="kpi-val" id="kpiBackup">-</div>
+        <div class="kpi-sub">Không tính tự động chuyển mạch HA/RAID</div>
+      </div>
+    </section>
+
+    <section class="breakdown-grid">
+      <div class="card">
+        <div class="card-title">Phân bố theo Mức độ ảnh hưởng</div>
+        <div class="chips" id="impactChips"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Phân bố theo Nhóm sự cố</div>
+        <div class="chips" id="categoryChips"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span>Danh sách Nhật ký Sự cố CNTT</span>
+        <button class="btn btn-secondary btn-sm" onclick="refreshAll()">Làm mới</button>
+      </div>
+
+      <div class="toolbar">
+        <input id="kwInput" type="text" placeholder="Tìm theo mã ticket, hệ thống hoặc hiện tượng..." onkeydown="if(event.key==='Enter'){currentPage=0;loadIncidents();}" />
+        <select id="statusFilter" onchange="currentPage=0;loadIncidents()">
+          <option value="">Tất cả trạng thái</option>
+          <option value="IN_PROGRESS">Đang xử lý</option>
+          <option value="RECOVERED">Đã khôi phục</option>
+          <option value="CLOSED">Đã đóng</option>
+        </select>
+        <select id="impactFilter" onchange="currentPage=0;loadIncidents()">
+          <option value="">Tất cả mức ảnh hưởng</option>
+          <option value="LEVEL_1_CRITICAL">Mức 1 - Nghiêm trọng</option>
+          <option value="LEVEL_2_HIGH">Mức 2 - Cao</option>
+          <option value="LEVEL_3_MEDIUM">Mức 3 - Trung bình</option>
+          <option value="LEVEL_4_WARNING">Mức 4 - Cảnh báo</option>
+        </select>
+        <select id="categoryFilter" onchange="currentPage=0;loadIncidents()">
+          <option value="">Tất cả phân loại</option>
+          <option value="SOFTWARE">Phần mềm</option>
+          <option value="IT_INFRASTRUCTURE">Hạ tầng kỹ thuật CNTT</option>
+          <option value="INFO_SECURITY">An toàn thông tin</option>
+          <option value="OTHER_VERIFYING">Khác / đang xác minh</option>
+        </select>
+        <button class="btn btn-primary btn-sm" onclick="currentPage=0;loadIncidents()">Lọc</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Mã Ticket</th>
+              <th>Ngày</th>
+              <th>Phân loại</th>
+              <th>Mức ảnh hưởng</th>
+              <th>Hệ thống / Thiết bị</th>
+              <th>Hiện tượng</th>
+              <th>KCB (phút)</th>
+              <th>Đơn vị phụ trách</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="incidentBody">
+            <tr><td colspan="10">Đang tải dữ liệu...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination">
+        <span id="pageInfo">-</span>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-secondary btn-sm" id="prevBtn" onclick="changePage(-1)">Trang trước</button>
+          <button class="btn btn-secondary btn-sm" id="nextBtn" onclick="changePage(1)">Trang sau</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Create Modal -->
+  <div id="createModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Ghi nhận Sự cố CNTT mới</h2>
+        <button class="close-x" onclick="closeModal('createModal')">&times;</button>
+      </div>
+      <div id="createAlert" class="alert alert-error"></div>
+      <form id="createForm" onsubmit="submitCreate(event)">
+        <div class="form-grid">
+          <div class="field">
+            <label>Ngày ghi nhận *</label>
+            <input type="date" id="cRecordedDate" required />
+          </div>
+          <div class="field">
+            <label>Nguồn phát hiện *</label>
+            <select id="cSource">
+              <option value="USER">Người dùng</option>
+              <option value="MONITORING_SYSTEM">Hệ thống giám sát</option>
+              <option value="VENDOR_PARTNER">Nhà cung cấp/ đối tác</option>
+              <option value="OTHER">Nguồn khác</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Phân loại *</label>
+            <select id="cCategory">
+              <option value="SOFTWARE">Phần mềm</option>
+              <option value="IT_INFRASTRUCTURE">Hạ tầng kỹ thuật CNTT</option>
+              <option value="INFO_SECURITY">An toàn thông tin</option>
+              <option value="OTHER_VERIFYING">Khác / đang xác minh</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Mức ảnh hưởng *</label>
+            <select id="cImpact">
+              <option value="LEVEL_1_CRITICAL">Mức 1 - Nghiêm trọng</option>
+              <option value="LEVEL_2_HIGH">Mức 2 - Cao</option>
+              <option value="LEVEL_3_MEDIUM" selected>Mức 3 - Trung bình</option>
+              <option value="LEVEL_4_WARNING">Mức 4 - Cảnh báo</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Hệ thống / thiết bị (giả lập) *</label>
+            <input type="text" id="cSystem" placeholder="VD: Module Khám bệnh Demo" required />
+          </div>
+          <div class="field">
+            <label>Phạm vi ảnh hưởng *</label>
+            <input type="text" id="cScope" placeholder="VD: Khoa Khám bệnh" required />
+          </div>
+          <div class="field">
+            <label>Bắt đầu sự cố</label>
+            <input type="datetime-local" id="cStart" />
+          </div>
+          <div class="field">
+            <label>Khôi phục sự cố (trống = Đang xử lý)</label>
+            <input type="datetime-local" id="cRecovered" />
+          </div>
+          <div class="field">
+            <label>Đơn vị phụ trách *</label>
+            <select id="cUnit">
+              <option value="SOFTWARE_TECH">Tổ kỹ thuật phần mềm</option>
+              <option value="HARDWARE_NETWORK">Tổ Phần cứng - Mạng</option>
+              <option value="SOFTWARE_DEPLOY">Tổ triển khai phần mềm</option>
+              <option value="VENDOR_PARTNER">Nhà cung cấp/ đối tác</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Kích hoạt dự phòng DR/BCP?</label>
+            <select id="cBackup">
+              <option value="false">Không</option>
+              <option value="true">Có</option>
+            </select>
+          </div>
+          <div class="field full">
+            <label>Mô tả hiện tượng *</label>
+            <textarea id="cSymptom" placeholder="Mô tả hiện tượng sự cố giả lập..." required></textarea>
+          </div>
+          <div class="field full">
+            <label>Nguyên nhân / Xử lý tạm thời (tùy chọn)</label>
+            <input type="text" id="cRootCause" placeholder="Nguyên nhân ban đầu (nếu có)" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('createModal')">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu phiếu sự cố</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Detail & Status Transition Modal -->
+  <div id="detailModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="detailTitle">Chi tiết Sự cố</h2>
+        <button class="close-x" onclick="closeModal('detailModal')">&times;</button>
+      </div>
+      <div id="detailAlert" class="alert alert-error"></div>
+      <div id="detailBody"></div>
+      <form id="updateForm" onsubmit="submitStatusUpdate(event)">
+        <h3 style="font-size:13.5px;margin:8px 0;color:#1e3a8a;">Cập nhật tiến độ &amp; Phê duyệt đóng sự cố</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label>Trạng thái mới *</label>
+            <select id="uStatus">
+              <option value="IN_PROGRESS">Đang xử lý</option>
+              <option value="RECOVERED">Đã khôi phục</option>
+              <option value="CLOSED">Đã đóng (Chỉ ROLE_MANAGER)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Chốt phân loại</label>
+            <select id="uCategory">
+              <option value="SOFTWARE">Phần mềm</option>
+              <option value="IT_INFRASTRUCTURE">Hạ tầng kỹ thuật CNTT</option>
+              <option value="INFO_SECURITY">An toàn thông tin</option>
+              <option value="OTHER_VERIFYING">Khác / đang xác minh</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Thời điểm khôi phục</label>
+            <input type="datetime-local" id="uRecoveredAt" />
+          </div>
+          <div class="field">
+            <label>Đơn vị sử dụng xác nhận ổn định (ĐK 1/4)</label>
+            <select id="uConfirmed">
+              <option value="false">Chưa xác nhận</option>
+              <option value="true">Đã xác nhận ổn định</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Nguyên nhân gốc (ĐK 2/4)</label>
+            <input type="text" id="uRootCause" />
+          </div>
+          <div class="field">
+            <label>Ghi chú lịch sử xử lý</label>
+            <input type="text" id="uNote" placeholder="VD: Cập nhật tiến độ khắc phục" />
+          </div>
+          <div class="field full">
+            <label>Giải pháp phòng ngừa (Bắt buộc với Mức 1, Mức 2 &amp; ATTT - ĐK 4/4)</label>
+            <textarea id="uPreventive" placeholder="Nhập giải pháp phòng ngừa tái diễn (bắt buộc với Mức 1, Mức 2 và ATTT)"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('detailModal')">Đóng hộp thoại</button>
+          <button type="submit" class="btn btn-primary">Cập nhật trạng thái</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let currentPage = 0;
+    let totalPages = 1;
+    let selectedIncidentId = null;
+
+    function authHeader() {
+      return "Basic " + btoa(document.getElementById("roleSelect").value);
+    }
+
+    async function apiFetch(url, opts = {}) {
+      const headers = Object.assign({ "Authorization": authHeader() }, opts.headers || {});
+      return fetch(url, Object.assign({}, opts, { headers }));
+    }
+
+    function fmtDate(isoDate) {
+      if (!isoDate) return "—";
+      const [y, m, d] = isoDate.split("-");
+      return (y && m && d) ? `${d}/${m}/${y}` : isoDate;
+    }
+
+    function fmtDateTime(isoDt) {
+      if (!isoDt) return "—";
+      const [dPart, tPart] = isoDt.split("T");
+      return `${fmtDate(dPart)} ${(tPart || "").slice(0, 5)}`.trim();
+    }
+
+    function showAlert(elId, msg, isOk = false) {
+      const el = document.getElementById(elId);
+      el.textContent = msg;
+      el.className = "alert show " + (isOk ? "alert-ok" : "alert-error");
+    }
+    function hideAlert(elId) {
+      const el = document.getElementById(elId);
+      el.className = "alert";
+      el.textContent = "";
+    }
+
+    function onRoleChange() {
+      hideAlert("globalAlert");
+      refreshAll();
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadSummary(), loadIncidents()]);
+    }
+
+    async function loadSummary() {
+      const res = await apiFetch("/api/v1/reports/summary");
+      if (res.status === 403) {
+        document.getElementById("kpiTotal").textContent = "RBAC 403";
+        document.getElementById("kpiStatusSub").textContent = "Tài khoản staff không có quyền xem KPI tổng hợp (chỉ ENGINEER/MANAGER).";
+        document.getElementById("kpiDowntime").textContent = "—";
+        document.getElementById("kpiAvg").textContent = "—";
+        document.getElementById("kpiBackup").textContent = "—";
+        document.getElementById("impactChips").innerHTML = "<span class='chip'>Ẩn theo phân quyền STAFF</span>";
+        document.getElementById("categoryChips").innerHTML = "<span class='chip'>Ẩn theo phân quyền STAFF</span>";
+        return;
+      }
+      if (!res.ok) return;
+      const d = await res.json();
+      document.getElementById("kpiTotal").textContent = d.totalIncidents;
+      document.getElementById("kpiStatusSub").textContent =
+        `Đang xử lý: ${d.inProgressCount} | Đã khôi phục: ${d.recoveredCount} | Đã đóng: ${d.closedCount}`;
+      document.getElementById("kpiDowntime").textContent = d.totalClinicalDowntimeMinutes;
+      document.getElementById("kpiAvg").textContent = d.averageClinicalDowntimeMinutes;
+      document.getElementById("kpiBackup").textContent = d.backupActivatedCount;
+
+      document.getElementById("impactChips").innerHTML = Object.entries(d.byImpactLevel)
+        .map(([k, v]) => `<span class="chip">${k}: <strong>${v}</strong></span>`).join("");
+      document.getElementById("categoryChips").innerHTML = Object.entries(d.byCategory)
+        .map(([k, v]) => `<span class="chip">${k}: <strong>${v}</strong></span>`).join("");
+    }
+
+    function impactBadge(lvl, label) {
+      const map = { LEVEL_1_CRITICAL: "b-m1", LEVEL_2_HIGH: "b-m2", LEVEL_3_MEDIUM: "b-m3", LEVEL_4_WARNING: "b-m4" };
+      return `<span class="badge ${map[lvl] || ''}">${label}</span>`;
+    }
+
+    function statusBadge(st, label) {
+      const map = { CLOSED: "b-closed", RECOVERED: "b-rec", IN_PROGRESS: "b-prog" };
+      return `<span class="badge ${map[st] || ''}">${label}</span>`;
+    }
+
+    async function loadIncidents() {
+      const params = new URLSearchParams({ page: currentPage, size: 8, sort: "recordedDate,desc" });
+      const kw = document.getElementById("kwInput").value.trim();
+      const st = document.getElementById("statusFilter").value;
+      const imp = document.getElementById("impactFilter").value;
+      const cat = document.getElementById("categoryFilter").value;
+      if (kw) params.set("keyword", kw);
+      if (st) params.set("status", st);
+      if (imp) params.set("impactLevel", imp);
+      if (cat) params.set("category", cat);
+
+      const res = await apiFetch("/api/v1/incidents?" + params.toString());
+      if (!res.ok) {
+        showAlert("globalAlert", "Không tải được danh sách sự cố (HTTP " + res.status + ").");
+        return;
+      }
+      const data = await res.json();
+      const meta = data.page || data;
+      const pageNum = meta.number ?? 0;
+      const totalEl = meta.totalElements ?? 0;
+      totalPages = Math.max(1, meta.totalPages ?? 1);
+
+      const tbody = document.getElementById("incidentBody");
+      if (!data.content || data.content.length === 0) {
+        tbody.innerHTML = "<tr><td colspan='10'>Không có bản ghi phù hợp.</td></tr>";
+      } else {
+        tbody.innerHTML = data.content.map(inc => {
+          const downtimeCell = (inc.impactLevel !== "LEVEL_4_WARNING" && !inc.recoveredAt)
+            ? "—"
+            : inc.clinicalDowntimeMinutes;
+          return `
+            <tr>
+              <td class="col-ticket"><strong>${inc.ticketCode}</strong></td>
+              <td class="col-date">${fmtDate(inc.recordedDate)}</td>
+              <td class="col-cat">${inc.categoryLabel}</td>
+              <td>${impactBadge(inc.impactLevel, inc.impactLevelLabel)}</td>
+              <td>${escapeHtml(inc.affectedSystem)}</td>
+              <td>${escapeHtml(inc.symptom)}</td>
+              <td style="text-align:center;font-weight:700">${downtimeCell}</td>
+              <td class="col-unit">${inc.responsibleUnitLabel}</td>
+              <td>${statusBadge(inc.status, inc.statusLabel)}</td>
+              <td class="col-action"><button class="btn btn-secondary btn-sm" onclick="openDetail(${inc.id})">Chi tiết</button></td>
+            </tr>
+          `;
+        }).join("");
+      }
+      document.getElementById("pageInfo").textContent =
+        `Trang ${pageNum + 1} / ${totalPages} (Tổng ${totalEl} sự cố)`;
+      document.getElementById("prevBtn").disabled = pageNum <= 0;
+      document.getElementById("nextBtn").disabled = pageNum >= totalPages - 1;
+    }
+
+    function changePage(delta) {
+      currentPage = Math.max(0, Math.min(totalPages - 1, currentPage + delta));
+      loadIncidents();
+    }
+
+    function openCreateModal() {
+      hideAlert("createAlert");
+      document.getElementById("createForm").reset();
+      document.getElementById("cRecordedDate").value = new Date().toISOString().slice(0, 10);
+      document.getElementById("createModal").classList.add("open");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    async function submitCreate(e) {
+      e.preventDefault();
+      hideAlert("createAlert");
+      const startVal = document.getElementById("cStart").value;
+      const recVal = document.getElementById("cRecovered").value;
+      const body = {
+        recordedDate: document.getElementById("cRecordedDate").value,
+        detectionSource: document.getElementById("cSource").value,
+        category: document.getElementById("cCategory").value,
+        impactLevel: document.getElementById("cImpact").value,
+        affectedSystem: document.getElementById("cSystem").value,
+        impactScope: document.getElementById("cScope").value,
+        startedAt: startVal ? startVal + ":00" : null,
+        recoveredAt: recVal ? recVal + ":00" : null,
+        symptom: document.getElementById("cSymptom").value,
+        rootCause: document.getElementById("cRootCause").value || null,
+        responsibleUnit: document.getElementById("cUnit").value,
+        backupActivated: document.getElementById("cBackup").value === "true"
+      };
+      const res = await apiFetch("/api/v1/incidents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        const extra = err.fieldErrors ? " " + JSON.stringify(err.fieldErrors) : "";
+        showAlert("createAlert", `HTTP ${res.status}: ${err.detail || "Không thể tạo sự cố."}${extra}`);
+        return;
+      }
+      const created = await res.json();
+      closeModal("createModal");
+      showAlert("globalAlert", `Đã tạo thành công phiếu ${created.ticketCode} (${created.statusLabel}).`, true);
+      refreshAll();
+    }
+
+    async function openDetail(id) {
+      selectedIncidentId = id;
+      hideAlert("detailAlert");
+      const res = await apiFetch("/api/v1/incidents/" + id);
+      if (!res.ok) return;
+      const inc = await res.json();
+      document.getElementById("detailTitle").textContent = `${inc.ticketCode} — ${inc.statusLabel}`;
+      const downtimeStr = (inc.impactLevel !== "LEVEL_4_WARNING" && !inc.recoveredAt)
+        ? "Đang xử lý (chưa chốt)"
+        : `${inc.downtimeMinutes ?? 0} phút (KCB: ${inc.clinicalDowntimeMinutes} phút)`;
+
+      document.getElementById("detailBody").innerHTML = `
+        <div class="detail-grid">
+          <div class="detail-item"><span>Ngày ghi nhận</span>${fmtDate(inc.recordedDate)}</div>
+          <div class="detail-item"><span>Nguồn phát hiện</span>${inc.detectionSourceLabel}</div>
+          <div class="detail-item"><span>Phân loại</span>${inc.categoryLabel}</div>
+          <div class="detail-item"><span>Mức ảnh hưởng</span>${inc.impactLevelLabel}</div>
+          <div class="detail-item"><span>Hệ thống / Thiết bị</span>${escapeHtml(inc.affectedSystem)}</div>
+          <div class="detail-item"><span>Phạm vi ảnh hưởng</span>${escapeHtml(inc.impactScope)}</div>
+          <div class="detail-item"><span>Bắt đầu sự cố</span>${fmtDateTime(inc.startedAt)}</div>
+          <div class="detail-item"><span>Khôi phục sự cố</span>${fmtDateTime(inc.recoveredAt)}</div>
+          <div class="detail-item"><span>Thời gian gián đoạn</span>${downtimeStr}</div>
+          <div class="detail-item"><span>Đơn vị phụ trách</span>${inc.responsibleUnitLabel}</div>
+          <div class="detail-item"><span>Kích hoạt dự phòng DR/BCP</span>${inc.backupActivated ? 'Có' : 'Không'}</div>
+          <div class="detail-item"><span>Đơn vị sử dụng xác nhận</span>${inc.reporterConfirmed ? 'Đã xác nhận' : 'Chưa xác nhận'}</div>
+          <div class="detail-item" style="grid-column:span 2"><span>Mô tả hiện tượng</span>${escapeHtml(inc.symptom)}</div>
+          <div class="detail-item"><span>Nguyên nhân gốc</span>${escapeHtml(inc.rootCause || '—')}</div>
+          <div class="detail-item"><span>Xử lý tạm thời</span>${escapeHtml(inc.temporaryFix || '—')}</div>
+          <div class="detail-item"><span>Kết quả khắc phục</span>${escapeHtml(inc.resolutionResult || '—')}</div>
+          <div class="detail-item"><span>Giải pháp phòng ngừa</span>${escapeHtml(inc.preventiveAction || '(Chưa ghi)')}</div>
+        </div>
+        <div style="font-size:12px;font-weight:700;color:#334155;">Lịch sử xử lý (Audit Log):</div>
+        <ul class="audit-list">
+          ${(inc.auditLogs || []).map(l => `<li><strong>${fmtDateTime(l.loggedAt)}</strong> • [${l.actorUsername}] ${l.fromStatus || 'MỚI'} → <strong>${l.toStatus}</strong>: ${escapeHtml(l.note || '')}</li>`).join("")}
+        </ul>
+      `;
+      document.getElementById("uStatus").value = inc.status;
+      document.getElementById("uCategory").value = inc.category;
+      document.getElementById("uRecoveredAt").value = inc.recoveredAt ? inc.recoveredAt.slice(0, 16) : "";
+      document.getElementById("uConfirmed").value = inc.reporterConfirmed ? "true" : "false";
+      document.getElementById("uRootCause").value = inc.rootCause || "";
+      document.getElementById("uPreventive").value = inc.preventiveAction || "";
+      document.getElementById("uNote").value = "";
+      document.getElementById("detailModal").classList.add("open");
+    }
+
+    async function submitStatusUpdate(e) {
+      e.preventDefault();
+      hideAlert("detailAlert");
+      const recVal = document.getElementById("uRecoveredAt").value;
+      const body = {
+        nextStatus: document.getElementById("uStatus").value,
+        category: document.getElementById("uCategory").value,
+        recoveredAt: recVal ? recVal + ":00" : null,
+        reporterConfirmed: document.getElementById("uConfirmed").value === "true",
+        rootCause: document.getElementById("uRootCause").value,
+        preventiveAction: document.getElementById("uPreventive").value,
+        note: document.getElementById("uNote").value || null
+      };
+      const res = await apiFetch(`/api/v1/incidents/${selectedIncidentId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showAlert("detailAlert", `HTTP ${res.status} (${err.title || 'Bị chặn'}): ${err.detail || 'Bạn không có quyền hoặc chưa đủ điều kiện đóng.'}`);
+        return;
+      }
+      closeModal("detailModal");
+      showAlert("globalAlert", "Cập nhật trạng thái sự cố thành công.", true);
+      refreshAll();
+    }
+
+    async function exportExcel() {
+      hideAlert("globalAlert");
+      const res = await apiFetch("/api/v1/reports/export-excel");
+      if (res.status === 403) {
+        const err = await res.json().catch(() => ({}));
+        showAlert("globalAlert", `RBAC HTTP 403: ${err.detail || "Chỉ tài khoản manager (ROLE_MANAGER) mới được phép xuất báo cáo Excel."}`);
+        return;
+      }
+      if (!res.ok) {
+        showAlert("globalAlert", "Xuất file Excel thất bại (HTTP " + res.status + ").");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "SoNhatKySuCo_Demo.xlsx";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showAlert("globalAlert", "Đã tải xuống tệp SoNhatKySuCo_Demo.xlsx (3 sheet: NHAT KY SU CO, TONG HOP, DANH MUC).", true);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>

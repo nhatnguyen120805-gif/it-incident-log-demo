@@ -1,0 +1,192 @@
+{
+  "info": {
+    "name": "IT Incident Log Demo (HUTECH Intern Prototype)",
+    "description": "Bộ API kiểm thử hồi quy số hóa Sổ Nhật ký Sự cố CNTT 19 cột (100% dữ liệu giả lập, không làm thay đổi trạng thái bộ seed mặc định 10 bản ghi).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8080" }
+  ],
+  "item": [
+    {
+      "name": "1. Danh sách sự cố phân trang (engineer -> 200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Có đủ ít nhất 10 bản ghi phân trang chuẩn VIA_DTO', function () {",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.content.length).to.eql(5);",
+              "  pm.expect(j.page.totalElements).to.be.at.least(10);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            { "key": "username", "value": "engineer", "type": "string" },
+            { "key": "password", "value": "engineer123", "type": "string" }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/incidents?page=0&size=5&sort=recordedDate,desc"
+      }
+    },
+    {
+      "name": "2. Tổng hợp KPI TONG HOP (manager -> 200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('KPI khớp bộ 10 sự cố mẫu và 260 phút KCB', function () {",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.totalIncidents).to.eql(10);",
+              "  pm.expect(j.totalClinicalDowntimeMinutes).to.eql(260);",
+              "  pm.expect(j.byImpactLevel['Mức 4 - Cảnh báo']).to.eql(2);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            { "key": "username", "value": "manager", "type": "string" },
+            { "key": "password", "value": "manager123", "type": "string" }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/reports/summary"
+      }
+    },
+    {
+      "name": "3. Kiểm tra RBAC: staff đóng sự cố bị chặn (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('RBAC chặn ROLE_STAFF đóng sự cố với HTTP 403', function () { pm.response.to.have.status(403); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            { "key": "username", "value": "staff", "type": "string" },
+            { "key": "password", "value": "staff123", "type": "string" }
+          ]
+        },
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nextStatus\": \"CLOSED\",\n  \"reporterConfirmed\": true\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/incidents/9/status"
+      }
+    },
+    {
+      "name": "4. Kiểm tra RBAC: engineer xuất Excel bị chặn (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('RBAC chặn ROLE_ENGINEER xuất Excel với HTTP 403', function () { pm.response.to.have.status(403); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            { "key": "username", "value": "engineer", "type": "string" },
+            { "key": "password", "value": "engineer123", "type": "string" }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/reports/export-excel"
+      }
+    },
+    {
+      "name": "5. Chặn đóng Mức 2 thiếu giải pháp phòng ngừa (400 ProblemDetail)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400 Bad Request ProblemDetail', function () { pm.response.to.have.status(400); });",
+              "pm.test('Thông báo chỉ rõ thiếu điều kiện đóng 4/4', function () {",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.status).to.eql(400);",
+              "  pm.expect(j.detail).to.include('4/4');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            { "key": "username", "value": "manager", "type": "string" },
+            { "key": "password", "value": "manager123", "type": "string" }
+          ]
+        },
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nextStatus\": \"CLOSED\",\n  \"reporterConfirmed\": true,\n  \"preventiveAction\": \"\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/incidents/9/status"
+      }
+    },
+    {
+      "name": "6. Xuất file Excel 3 sheet Apache POI (manager -> 200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Trả về định dạng xlsx hợp lệ', function () {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml.sheet');",
+              "  pm.expect(pm.response.headers.get('Content-Disposition')).to.include('SoNhatKySuCo_Demo.xlsx');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            { "key": "username", "value": "manager", "type": "string" },
+            { "key": "password", "value": "manager123", "type": "string" }
+          ]
+        },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/reports/export-excel"
+      }
+    }
+  ]
+}
